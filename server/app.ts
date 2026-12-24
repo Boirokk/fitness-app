@@ -15,11 +15,14 @@ import { seed } from './seed/index.ts';
 
 const CSP = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 
+/** Trust only the proxy directly in front, so a visitor cannot fake an address to dodge the sign-in limit. */
+const oneHop = (_address: string, hop: number) => hop === 0;
+
 export async function buildApp(cfg: Config) {
   const store = new Store(cfg.dataDir);
   seed(store.db);
 
-  const app = Fastify({ logger: { level: cfg.logLevel }, trustProxy: cfg.trustProxy, bodyLimit: 2 * 1024 * 1024 });
+  const app = Fastify({ logger: { level: cfg.logLevel }, trustProxy: cfg.trustProxy && oneHop, bodyLimit: 2 * 1024 * 1024 });
   app.addHook('onClose', async () => store.close());
   await app.register(compress, { global: true, threshold: 1024 });
   await app.register(cookie);

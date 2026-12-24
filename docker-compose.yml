@@ -1,0 +1,25 @@
+services:
+  fitness:
+    build: .
+    image: fitness-app:latest
+    container_name: fitness
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-America/New_York}
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      APP_PASSWORD: ${APP_PASSWORD:-}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      # The database and your exercise images. Keep this on a local NAS volume, not an SMB or NFS mount.
+      - ${DATA_PATH:-./data}:/data
+      # Daily automatic backups and the ones you make in Settings.
+      - ${BACKUP_PATH:-./backups}:/backups
+    logging:
+      driver: json-file
+      options:
+        max-size: 5m
+        max-file: "3"

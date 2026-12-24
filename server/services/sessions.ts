@@ -56,6 +56,11 @@ function checkWrite(db: DB, table: 'sessions' | 'activities', id: string, b: { r
 const exists = (db: DB, table: 'planned' | 'routines' | 'exercises', id: string | null) =>
   id && db.prepare(`SELECT 1 FROM ${table} WHERE id = ?`).get(id) ? id : null;
 
+/** Doing a planned session on another day moves the plan to that day, so the calendar shows what happened. */
+const followPlan = (db: DB, plannedId: string | null, date: string) => {
+  if (plannedId) db.prepare("UPDATE planned SET date = ?, status = 'planned' WHERE id = ? AND status <> 'removed'").run(date, plannedId);
+};
+
 export function saveSession(db: DB, id: string, b: SessionBody, sample = false): { rev: number } {
   return db.transaction(() => {
     const rev = checkWrite(db, 'sessions', id, b, () => getSession(db, id));
@@ -68,6 +73,7 @@ export function saveSession(db: DB, id: string, b: SessionBody, sample = false):
       .run(id, exists(db, 'planned', b.plannedId), exists(db, 'routines', b.routineId), b.name, b.status, b.date, b.startedAt, b.endedAt,
         b.pausedAt, b.pausedMs, bit(b.deload), b.notes, b.effort, JSON.stringify(b.warmup), JSON.stringify(b.cooldown), JSON.stringify(b.ui),
         bit(sample), rev, b.writer);
+    if (b.status === 'completed') followPlan(db, exists(db, 'planned', b.plannedId), b.date);
     db.prepare('DELETE FROM session_exercises WHERE session_id = ?').run(id);
     const insE = db.prepare(`INSERT INTO session_exercises (id, session_id, exercise_id, name, measure, position, per_side, is_main, target, hint, notes)
       VALUES (?,?,?,?,?,?,?,?,?,?,?)`);
@@ -171,6 +177,7 @@ export function saveActivity(db: DB, id: string, b: ActivityBody, sample = false
         started_at=excluded.started_at, ended_at=excluded.ended_at, paused_at=excluded.paused_at, paused_ms=excluded.paused_ms,
         manual=excluded.manual, notes=excluded.notes, effort=excluded.effort, rev=excluded.rev, writer=excluded.writer`)
       .run(id, planned, b.type, b.status, b.date, b.startedAt, b.endedAt, b.pausedAt, b.pausedMs, bit(b.manual), b.notes, b.effort, bit(sample), rev, b.writer);
+    if (b.status === 'completed') followPlan(db, planned, b.date);
     return { rev };
   })();
 }
