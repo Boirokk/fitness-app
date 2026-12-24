@@ -48,6 +48,15 @@ docker compose logs -f      # if it does not
 
 The container restarts by itself after a crash or a NAS reboot, unless you stopped it.
 
+### If it does not start
+
+**"Port is already allocated" or "address already in use".** Another program on the NAS uses port 8080. Set `WEB_PORT=8090`, or any free port, in `.env`, run `sudo docker compose up -d`, and open that port in the browser instead.
+
+**The container keeps restarting.** Run `docker compose logs --tail 20` and look for one of these:
+
+- `Cannot read package config /app/package.json: permission denied`: the image was built from an older copy of this project. Get the new version with `git pull`, then run `sudo docker compose up -d --build`.
+- `cannot write to /data` or `/backups`: `PUID` and `PGID` in `.env` do not match a user who can write to that folder. Run `id` over SSH to see yours, correct them, then run `sudo docker compose up -d`.
+
 ## Settings in `.env`
 
 | Name | Default | What it does |
